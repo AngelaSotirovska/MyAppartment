@@ -41,9 +41,8 @@ fun NavGraphBuilder.detailsNavGraph(navController: NavHostController, vm: UserVi
                 ImageScreen(navController = navController, imageUrl = postImageUrl)
             }
         }
-        composable(DestinationScreen.Chat.route) {
-            val userId =
-                navController.previousBackStackEntry?.savedStateHandle?.get<String>("userId")
+        composable(DestinationScreen.Chat.route) { navBackStackEntry ->
+            val userId = navBackStackEntry.arguments?.getString("userId")
             userId?.let {
                 ChatScreen(navController = navController, vm = vm, otherUserId = userId)
             }

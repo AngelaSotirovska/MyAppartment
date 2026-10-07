@@ -252,7 +252,7 @@ fun AddNewPost(
         }
 
         Row(modifier = Modifier.padding(8.dp)) {
-            TextField(value = location, label = "Location", isForNumbers = false, onValueChange = { newValue ->
+            TextField(value = location, label = "Address", isForNumbers = false, onValueChange = { newValue ->
                 location = newValue
             })
         }

@@ -10,7 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -26,8 +33,12 @@ import com.example.myappartment.viewModel.UserViewModel
 
 @Composable
 fun MainScreen(navController: NavHostController = rememberNavController(), vm: UserViewModel, cityVm: CityViewModel, postVm: PostViewModel) {
+    LaunchedEffect(Unit) {
+        vm.listenForAllConversations()
+    }
+
     Scaffold(
-        bottomBar = { BottomBar(navController = navController) }
+        bottomBar = { BottomBar(navController = navController, vm = vm) }
     ) {
         Box(
             modifier = Modifier
@@ -42,10 +53,12 @@ fun MainScreen(navController: NavHostController = rememberNavController(), vm: U
 }
 
 @Composable
-fun BottomBar(navController: NavHostController) {
+fun BottomBar(navController: NavHostController, vm: UserViewModel) {
+    val unreadCount by vm.unreadCount
     val screens = listOf(
         BottomBarScreen.Feed,
         BottomBarScreen.Search,
+        BottomBarScreen.Chats,
         BottomBarScreen.Add,
         BottomBarScreen.Profile,
     )
@@ -59,7 +72,8 @@ fun BottomBar(navController: NavHostController) {
                 AddItem(
                     screen = screen,
                     currentDestination = currentDestination,
-                    navController = navController
+                    navController = navController,
+                    unreadCount = unreadCount
                 )
             }
         }
@@ -70,7 +84,8 @@ fun BottomBar(navController: NavHostController) {
 fun RowScope.AddItem(
     screen: BottomBarScreen,
     currentDestination: NavDestination?,
-    navController: NavHostController
+    navController: NavHostController,
+    unreadCount: Int
 ) {
     val newPostImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -86,10 +101,20 @@ fun RowScope.AddItem(
             Text(text = screen.title)
         },
         icon = {
-            Icon(
-                imageVector = screen.icon,
-                contentDescription = "Navigation Icon"
-            )
+            Box {
+                Icon(
+                    imageVector = screen.icon,
+                    contentDescription = "Navigation Icon"
+                )
+                if (screen == BottomBarScreen.Chats && unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(8.dp)
+                            .background(Color.Red, shape = CircleShape)
+                    )
+                }
+            }
         },
         selected = currentDestination?.hierarchy?.any {
                 it.route == screen.route.route

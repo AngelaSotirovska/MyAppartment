@@ -35,47 +35,38 @@ import com.example.myappartment.data.Message
 
 @Composable
 fun MessageItem(msg: Message, vm: UserViewModel) {
-    var userMessage = vm.userData.value
-    var showRight = false
-    LaunchedEffect(msg.senderId) {
-        msg.senderId?.let {
-            vm.getUser(it) { user ->
-                if (user != null) {
-                    userMessage = user
-                    if(user.userId !== vm.userData.value?.userId) {
-                        showRight = true
-                    }
-                }
-            }
+    val currentUserId = vm.userData.value?.userId
+    val isSentByCurrentUser = msg.senderId == currentUserId
+    
+    var isExpanded by remember { mutableStateOf(false) }
+    val surfaceColor by animateColorAsState(
+        if (isExpanded) MaterialTheme.colors.primary else MaterialTheme.colors.surface,
+    )
+    
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(all = 8.dp),
+        horizontalArrangement = if (isSentByCurrentUser) Arrangement.End else Arrangement.Start
+    ) {
+        if (!isSentByCurrentUser) {
+            Image(
+                painter = painterResource(R.drawable.ic_profile),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, MaterialTheme.colors.secondary, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
         }
-    }
-    Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), horizontalArrangement = if (showRight) Arrangement.End else Arrangement.Start) {
-        Image(
-            painter = painterResource(R.drawable.ic_profile),
-            contentDescription = null,
+
+        Column(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(1.5.dp, MaterialTheme.colors.secondary, CircleShape)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-
-        var isExpanded by remember { mutableStateOf(false) }
-        val surfaceColor by animateColorAsState(
-            if (isExpanded) MaterialTheme.colors.primary else MaterialTheme.colors.surface,
-        )
-
-        Column(modifier = Modifier.clickable { isExpanded = !isExpanded }) {
-            userMessage?.name?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colors.secondary,
-                    style = MaterialTheme.typography.caption
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
+                .clickable { isExpanded = !isExpanded }
+                .weight(0.7f, fill = false),
+            horizontalAlignment = if (isSentByCurrentUser) androidx.compose.ui.Alignment.End else androidx.compose.ui.Alignment.Start
+        ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = surfaceColor,
@@ -87,12 +78,24 @@ fun MessageItem(msg: Message, vm: UserViewModel) {
                 msg.message?.let {
                     Text(
                         text = it,
-                        modifier = Modifier.padding(all = 4.dp),
+                        modifier = Modifier.padding(all = 8.dp),
                         maxLines = if (isExpanded) Int.MAX_VALUE else 1,
                         style = MaterialTheme.typography.caption
                     )
                 }
             }
+        }
+
+        if (isSentByCurrentUser) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_profile),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, MaterialTheme.colors.secondary, CircleShape)
+            )
         }
     }
 }

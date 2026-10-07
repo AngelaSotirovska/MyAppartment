@@ -57,6 +57,7 @@ sealed class DestinationScreen(val route: String) {
     object Login : DestinationScreen("login")
     object Feed : DestinationScreen("feed")
     object Search : DestinationScreen("search")
+    object Chats : DestinationScreen("chats")
     object AddPost : DestinationScreen("addpost/{imageUri}") {
         fun createRoute(uri: String) = "addpost/$uri"
     }
@@ -69,7 +70,9 @@ sealed class DestinationScreen(val route: String) {
     object CityFilter : DestinationScreen("cityfilter")
     object Splash : DestinationScreen("splash")
     object OpenImage : DestinationScreen("image")
-    object Chat : DestinationScreen("chat")
+    object Chat : DestinationScreen("chat/{userId}") {
+        fun createRoute(userId: String) = "chat/$userId"
+    }
 
 }
 

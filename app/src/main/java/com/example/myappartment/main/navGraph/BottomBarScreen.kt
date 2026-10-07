@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.myappartment.DestinationScreen
 
@@ -24,6 +25,12 @@ sealed class BottomBarScreen(
         route = DestinationScreen.Search,
         title = "Search",
         icon = Icons.Default.Search
+    )
+
+    object Chats : BottomBarScreen(
+        route = DestinationScreen.Chats,
+        title = "Chats",
+        icon = Icons.Default.Email
     )
 
     object Add : BottomBarScreen(

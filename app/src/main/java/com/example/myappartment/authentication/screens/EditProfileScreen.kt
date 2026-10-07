@@ -2,6 +2,7 @@ package com.example.myappartment.authentication.screens
 
 import android.app.Activity
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.graphics.Color
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,7 +35,7 @@ import com.example.myappartment.viewModel.UserViewModel
 
 @Composable
 fun EditProfileScreen(navController: NavController, vm: UserViewModel) {
-    val activity = (LocalContext.current as? Activity)
+    val activity = LocalActivity.current
     val isLoading = vm.inProgress.value
     if (isLoading)
         ProgressSpinner()

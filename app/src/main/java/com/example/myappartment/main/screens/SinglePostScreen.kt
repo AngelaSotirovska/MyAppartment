@@ -279,7 +279,7 @@ fun SideSettingsDropdown(
     post: PostData
 ) {
     val items = listOf(
-        stringResource(R.string.delete), stringResource(R.string.edit)
+        stringResource(R.string.edit), stringResource(R.string.delete)
     )
     Column(
         modifier = Modifier
@@ -299,12 +299,12 @@ fun SideSettingsDropdown(
             items.forEachIndexed { index, s ->
                 DropdownMenuItem(onClick = {
                     showSideSettings.value = false
-                    if (s == "Delete") {
-                        navController.popBackStack()
-                        postVm.deletePost(post)
-                    } else if (s == "Edit") {
+                    if (s == "Edit") {
                         navController.currentBackStackEntry?.savedStateHandle?.set("post", post)
                         navController.navigate(DestinationScreen.EditPost.route)
+                    } else if (s == "Delete") {
+                        navController.popBackStack()
+                        postVm.deletePost(post)
                     }
                 }) {
                     Text(text = s, color = MaterialTheme.colors.onSecondary)

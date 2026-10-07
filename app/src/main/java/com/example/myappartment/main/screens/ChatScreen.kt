@@ -21,7 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,11 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import com.example.myappartment.data.Message
 import com.example.myappartment.main.common.Conversation
@@ -46,9 +50,26 @@ import com.example.myappartment.viewModel.UserViewModel
 fun ChatScreen(navController: NavController, vm: UserViewModel, otherUserId: String) {
     val scrollState = rememberScrollState()
     var message by remember { mutableStateOf(TextFieldValue("")) }
-//    val messages = vm.conversationMessages.value
-    val messages by remember { derivedStateOf { vm.conversationMessages } }
-    val test by vm.conversationMessages
+    val messages by vm.conversationMessages
+    val lifecycleOwner = LocalLifecycleOwner.current
+    
+    // Load conversation and set up real-time listener when screen is displayed
+    LaunchedEffect(otherUserId) {
+        vm.listenForConversationMessages(otherUserId)
+        vm.markMessagesAsRead(otherUserId)
+    }
+
+    DisposableEffect(lifecycleOwner, otherUserId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.markMessagesAsRead(otherUserId)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -75,7 +96,7 @@ fun ChatScreen(navController: NavController, vm: UserViewModel, otherUserId: Str
                     modifier = Modifier.clickable { navController.popBackStack() })
             }
             LineDivider()
-            Conversation(messages = test, vm = vm)
+            Conversation(messages = messages, vm = vm)
             Spacer(modifier = Modifier.weight(1f))
         }
 
@@ -98,9 +119,10 @@ fun ChatScreen(navController: NavController, vm: UserViewModel, otherUserId: Str
                 ),
                 keyboardActions = KeyboardActions(
                     onSend = {
-                        // Handle sending message
-                        println("Message Sent: ${message.text}")
-                        message = TextFieldValue("") // Clear the input field after sending
+                        if (message.text.isNotBlank()) {
+                            vm.sendMessage(Message(message.text, vm.userData.value?.userId, otherUserId, System.currentTimeMillis()))
+                            message = TextFieldValue("")
+                        }
                     }
                 ),
                 decorationBox = { innerTextField ->
@@ -115,10 +137,10 @@ fun ChatScreen(navController: NavController, vm: UserViewModel, otherUserId: Str
 
             Button(
                 onClick = {
-                    println("Message Sent: ${message.text}")
-                    vm.sendMessage(Message(message.text, vm.userData.value?.userId, otherUserId, System.currentTimeMillis()))
-                    message = TextFieldValue("")
-                    messages.value = messages.value
+                    if (message.text.isNotBlank()) {
+                        vm.sendMessage(Message(message.text, vm.userData.value?.userId, otherUserId, System.currentTimeMillis()))
+                        message = TextFieldValue("")
+                    }
                 },
                 enabled = message.text.isNotBlank()
             ) {

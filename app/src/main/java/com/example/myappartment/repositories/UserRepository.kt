@@ -5,6 +5,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import com.example.myappartment.Event
 import com.example.myappartment.ThemeState
+import com.example.myappartment.data.ConversationData
 import com.example.myappartment.data.Message
 import com.example.myappartment.data.UserData
 import com.example.myappartment.repositories.exception.ExceptionHandler
@@ -37,6 +38,9 @@ class UserRepository @Inject constructor(
     val getUserDataByIdLoading = mutableStateOf(false)
     val popupNotification = mutableStateOf<Event<String>?>(null)
     val conversationMessages = mutableStateOf<List<Message>>(listOf())
+    val allConversations = mutableStateOf<List<ConversationData>>(listOf())
+    val unreadCount = mutableStateOf(0)
+    private val userCache = mutableMapOf<String, UserData?>()
 
     init {
         auth.signOut()
@@ -233,7 +237,8 @@ class UserRepository @Inject constructor(
     fun sendMessage(message: Message) {
         db.collection("messages")
             .add(message.toMap())
-            .addOnSuccessListener {
+            .addOnSuccessListener { docRef ->
+                message.messageId = docRef.id
                 message.receiverId?.let { it1 -> getConversationMessages(it1) }
             }
             .addOnFailureListener { e ->
@@ -242,16 +247,92 @@ class UserRepository @Inject constructor(
             }
     }
 
-    fun getConversationMessages(otherUserId: String) {
+    fun markMessagesAsRead(otherUserId: String) {
+        val currentUserId = currentUser?.uid ?: return
+
         db.collection("messages")
-            .whereEqualTo("senderId", currentUser?.uid)
-            .whereEqualTo("receiverId", otherUserId).get().addOnSuccessListener { documents ->
-                convertMessages(documents, conversationMessages)
+            .whereEqualTo("senderId", otherUserId)
+            .whereEqualTo("receiverId", currentUserId)
+            .get()
+            .addOnSuccessListener { documents ->
+                val batch = db.batch()
+                var hasUpdates = false
+                documents.forEach { doc ->
+                    val message = doc.toObject<Message>()
+                    if (message.isRead != true) {
+                        batch.update(db.collection("messages").document(doc.id), "isRead", true)
+                        hasUpdates = true
+                    }
+                }
+                if (hasUpdates) {
+                    batch.commit()
+                        .addOnSuccessListener {
+                            clearUnreadForConversationLocally(otherUserId)
+                            fetchAllConversations()
+                        }
+                        .addOnFailureListener { exc ->
+                            popupNotification.value =
+                                Event(ExceptionHandler.handleException(exc, "Cannot mark messages as read"))
+                        }
+                } else {
+                    clearUnreadForConversationLocally(otherUserId)
+                    fetchAllConversations()
+                }
+            }
+            .addOnFailureListener { exc ->
+                popupNotification.value =
+                    Event(ExceptionHandler.handleException(exc, "Cannot mark messages as read"))
+            }
+    }
+
+    private fun clearUnreadForConversationLocally(otherUserId: String) {
+        val updatedConversations = allConversations.value.map { conversation ->
+            if (conversation.otherUserId == otherUserId) {
+                conversation.copy(unreadCount = 0)
+            } else {
+                conversation
+            }
+        }
+        allConversations.value = updatedConversations
+        unreadCount.value = updatedConversations.sumOf { it.unreadCount }
+    }
+
+    fun getConversationMessages(otherUserId: String) {
+        val currentUserId = currentUser?.uid ?: return
+        
+        // Fetch messages sent by current user to other user
+        db.collection("messages")
+            .whereEqualTo("senderId", currentUserId)
+            .whereEqualTo("receiverId", otherUserId).get().addOnSuccessListener { sentDocuments ->
+                
+                // Fetch messages received by current user from other user
+                db.collection("messages")
+                    .whereEqualTo("senderId", otherUserId)
+                    .whereEqualTo("receiverId", currentUserId).get().addOnSuccessListener { receivedDocuments ->
+                        
+                        // Combine both lists and sort by timestamp
+                        val allMessages = mutableListOf<Message>()
+                        
+                        sentDocuments.forEach { doc ->
+                            val message = doc.toObject<Message>()
+                            allMessages.add(message)
+                        }
+                        
+                        receivedDocuments.forEach { doc ->
+                            val message = doc.toObject<Message>()
+                            allMessages.add(message)
+                        }
+                        
+                        val sortedMessages = allMessages.sortedBy { it.sendDate }
+                        conversationMessages.value = sortedMessages
+                    }.addOnFailureListener { exc ->
+                        popupNotification.value =
+                            Event(ExceptionHandler.handleException(customMessage = "Unable to fetch messages"))
+                    }
             }.addOnFailureListener { exc ->
                 popupNotification.value =
                     Event(ExceptionHandler.handleException(customMessage = "Unable to fetch messages"))
             }
-
     }
 
     private fun convertMessages(documents: QuerySnapshot, messagesState: MutableState<List<Message>>) {
@@ -264,22 +345,39 @@ class UserRepository @Inject constructor(
         messagesState.value = sortedMessages
     }
 
-    fun listenForMessages(receiverId: String, onMessageReceived: (Message) -> Unit) {
-        db.collection("messages")
-            .whereEqualTo("receiverId", receiverId)
-            .addSnapshotListener { value, error ->
-                if (error != null) {
-                    // Error occurred while listening for messages
-                    return@addSnapshotListener
-                }
-
-                value?.documents?.forEach { document ->
-                    val receivedMessage = document.toObject<Message>()
-                    if (receivedMessage != null) {
-                        onMessageReceived(receivedMessage)
+    fun listenForConversationMessages(otherUserId: String) {
+        val currentUserId = currentUser?.uid ?: return
+        
+        db.collection("messages").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                popupNotification.value =
+                    Event(ExceptionHandler.handleException(error, "Error listening for messages"))
+                return@addSnapshotListener
+            }
+            
+            if (snapshot != null) {
+                val allMessages = mutableListOf<Message>()
+                
+                snapshot.documents.forEach { doc ->
+                    val message = doc.toObject<Message>()
+                    // Include messages between current user and other user (both directions)
+                    if ((message?.senderId == currentUserId && message.receiverId == otherUserId) ||
+                        (message?.senderId == otherUserId && message.receiverId == currentUserId)) {
+                        // While this chat is open, any incoming message should be marked as read.
+                        if (message.senderId == otherUserId &&
+                            message.receiverId == currentUserId &&
+                            message.isRead != true
+                        ) {
+                            db.collection("messages").document(doc.id).update("isRead", true)
+                        }
+                        allMessages.add(message)
                     }
                 }
+                
+                val sortedMessages = allMessages.sortedBy { it.sendDate }
+                conversationMessages.value = sortedMessages
             }
+        }
     }
 
     fun getUser(userId: String, callback: (UserData?) -> Unit) {
@@ -292,6 +390,97 @@ class UserRepository @Inject constructor(
             }
         }.addOnFailureListener {
             callback(null)
+        }
+    }
+
+    fun fetchAllConversations() {
+        db.collection("messages")
+            .orderBy("sendDate", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .get()
+            .addOnSuccessListener { documents ->
+                val messages = documents.map { it.toObject<Message>() }
+                updateConversationState(messages)
+            }
+            .addOnFailureListener { exc ->
+                popupNotification.value =
+                    Event(ExceptionHandler.handleException(exc, "Cannot fetch conversations"))
+            }
+    }
+
+    fun listenForAllConversations() {
+        db.collection("messages")
+            .orderBy("sendDate", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    popupNotification.value =
+                        Event(ExceptionHandler.handleException(error, "Cannot listen to conversations"))
+                    return@addSnapshotListener
+                }
+                
+                if (snapshot != null) {
+                    val messages = snapshot.documents.mapNotNull { it.toObject<Message>() }
+                    updateConversationState(messages)
+                }
+            }
+    }
+
+    private fun updateConversationState(messages: List<Message>) {
+        val currentUserId = currentUser?.uid ?: return
+
+        val latestMessageByUser = mutableMapOf<String, Message>()
+        val unreadByUser = mutableMapOf<String, Int>()
+
+        messages.forEach { message ->
+            val isRelevant = message.senderId == currentUserId || message.receiverId == currentUserId
+            if (!isRelevant) return@forEach
+
+            val otherUserId = if (message.senderId == currentUserId) message.receiverId else message.senderId
+            if (otherUserId == null) return@forEach
+
+            if (!latestMessageByUser.containsKey(otherUserId)) {
+                latestMessageByUser[otherUserId] = message
+            }
+
+            val isUnreadForCurrentUser = message.receiverId == currentUserId && message.isRead != true
+            if (isUnreadForCurrentUser) {
+                unreadByUser[otherUserId] = (unreadByUser[otherUserId] ?: 0) + 1
+            }
+        }
+
+        unreadCount.value = unreadByUser.values.sum()
+
+        val baseConversations = latestMessageByUser.map { (otherUserId, message) ->
+            val cachedUser = userCache[otherUserId]
+            ConversationData(
+                conversationId = "$currentUserId-$otherUserId",
+                otherUserId = otherUserId,
+                otherUserName = cachedUser?.username ?: cachedUser?.name ?: "Unknown",
+                otherUserImage = cachedUser?.imageUrl,
+                lastMessage = message.message,
+                lastMessageTime = message.sendDate,
+                unreadCount = unreadByUser[otherUserId] ?: 0,
+                lastSenderId = message.senderId
+            )
+        }.sortedByDescending { it.lastMessageTime }
+
+        allConversations.value = baseConversations
+
+        latestMessageByUser.keys.forEach { otherUserId ->
+            if (userCache.containsKey(otherUserId)) return@forEach
+            db.collection(USERS).document(otherUserId).get().addOnSuccessListener { userDoc ->
+                val otherUser = userDoc.toObject<UserData>()
+                userCache[otherUserId] = otherUser
+                allConversations.value = allConversations.value.map { conversation ->
+                    if (conversation.otherUserId == otherUserId) {
+                        conversation.copy(
+                            otherUserName = otherUser?.username ?: otherUser?.name ?: "Unknown",
+                            otherUserImage = otherUser?.imageUrl
+                        )
+                    } else {
+                        conversation
+                    }
+                }
+            }
         }
     }
 }

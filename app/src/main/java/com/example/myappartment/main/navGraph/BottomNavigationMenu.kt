@@ -22,6 +22,7 @@ import com.example.myappartment.navigateTo
 enum class BottomNavigationItem(val icon: Int, val navDestination: DestinationScreen) {
     FEED(R.drawable.ic_home, DestinationScreen.Feed),
     SEARCH(R.drawable.ic_search, DestinationScreen.Search),
+    CHATS(R.drawable.ic_profile, DestinationScreen.Chats),
     ADDPOST(R.drawable.ic_add_box, DestinationScreen.AddPost),
     PROFILE(R.drawable.ic_profile, DestinationScreen.Profile)
 }

@@ -8,6 +8,7 @@ import androidx.navigation.compose.composable
 import com.example.myappartment.DestinationScreen
 import com.example.myappartment.Graph
 import com.example.myappartment.main.screens.AddNewPost
+import com.example.myappartment.main.screens.ChatsListScreen
 import com.example.myappartment.main.screens.FeedScreen
 import com.example.myappartment.main.screens.ProfileScreen
 import com.example.myappartment.main.screens.SearchScreen
@@ -27,6 +28,9 @@ fun HomeNavGraph(navController: NavController, vm: UserViewModel, citiesVm: City
         }
         composable(DestinationScreen.Search.route) {
             SearchScreen(navController = navController, vm = vm, citiesVm = citiesVm, postVm = postVm)
+        }
+        composable(DestinationScreen.Chats.route) {
+            ChatsListScreen(navController = navController, vm = vm)
         }
         composable(DestinationScreen.AddPost.route) { navBackStackEntry ->
             val imageUri = navBackStackEntry.arguments?.getString("imageUri")

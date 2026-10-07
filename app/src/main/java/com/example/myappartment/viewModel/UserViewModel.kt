@@ -25,6 +25,8 @@ class UserViewModel @Inject constructor(
     val getUserDataByIdLoading = userRepository.getUserDataByIdLoading
     val popupNotification = userRepository.popupNotification
     val conversationMessages = userRepository.conversationMessages
+    val allConversations = userRepository.allConversations
+    val unreadCount = userRepository.unreadCount
 
 
     init {
@@ -95,6 +97,30 @@ class UserViewModel @Inject constructor(
     fun getConversationMessages(otherUserId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             userRepository.getConversationMessages(otherUserId);
+        }
+    }
+
+    fun listenForConversationMessages(otherUserId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            userRepository.listenForConversationMessages(otherUserId)
+        }
+    }
+
+    fun fetchAllConversations() {
+        viewModelScope.launch(Dispatchers.IO) {
+            userRepository.fetchAllConversations()
+        }
+    }
+
+    fun listenForAllConversations() {
+        viewModelScope.launch(Dispatchers.IO) {
+            userRepository.listenForAllConversations()
+        }
+    }
+
+    fun markMessagesAsRead(otherUserId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            userRepository.markMessagesAsRead(otherUserId)
         }
     }
 
