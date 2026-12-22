@@ -126,6 +126,13 @@ class PostRepository @Inject constructor(
                 )
                 refreshPostsProgress.value = false
             }
+
+    }
+
+    fun loadPost(postId: String, onResult: (Result<PostData?>) -> Unit) {
+        db.collection(POSTS).document(postId).get()
+            .addOnSuccessListener { onResult(Result.success(it.toObject<PostData>())) }
+            .addOnFailureListener { onResult(Result.failure(it)) }
     }
 
     fun deletePost(post: PostData) {
@@ -161,11 +168,28 @@ class PostRepository @Inject constructor(
     fun searchPosts(searchTerm: String) {
         if (searchTerm.isNotEmpty()) {
             searchedPostsProgress.value = true
-            searchPosts.value = allPosts.value.filter { postData ->
-                postData.searchTerms?.any { term -> term.contains(searchTerm) } == true
-            }
+            searchPosts.value = ListingLogic.search(allPosts.value, searchTerm)
         }
         searchedPostsProgress.value = false
+    }
+
+    fun filterPostsByAttributes(
+        minPrice: Int? = null,
+        maxPrice: Int? = null,
+        minRooms: Int? = null,
+        maxRooms: Int? = null,
+        furnished: Boolean? = null,
+        petFriendly: Boolean? = null
+    ) {
+        filterPostsLoading.value = true
+        try {
+            filterPosts.value = ListingLogic.filter(
+                allPosts.value, minPrice, maxPrice, minRooms, maxRooms, furnished, petFriendly
+            )
+        } catch (e: Exception) {
+            popupNotification.value = Event(ExceptionHandler.handleException(e, "Filter error"))
+        }
+        filterPostsLoading.value = false
     }
 
     fun getPostsByCity(cityId: String?) {
@@ -192,6 +216,8 @@ class PostRepository @Inject constructor(
         rooms: Int,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit,
     ) {
         val currentUid = auth.currentUser?.uid
@@ -200,10 +226,8 @@ class PostRepository @Inject constructor(
             db.collection(USERS).document(currentUid).get().addOnSuccessListener {
                     val user = it.toObject<UserData>()
                     userData.value = user
-//                    inProgress.value = false
                     ThemeState.darkModeState.value = userData.value?.darkMode!!
                 }.addOnFailureListener { exc ->
-//                    inProgress.value = false
                     popupNotification.value =
                         Event(ExceptionHandler.handleException(exc, "Cannot retrieve user data"))
                 }
@@ -216,24 +240,13 @@ class PostRepository @Inject constructor(
             val postUuid = UUID.randomUUID().toString()
 
 
-            val searchTerms = title.split(" ", ".", ",", "?", "!", "#", ":").map { it.lowercase() }
-                .filter { it.isNotEmpty() and !filerWords.contains(it) } + location.split(
-                    " ",
-                    ".",
-                    ",",
-                    "?",
-                    "!",
-                    "#",
-                    ":"
-                ).map { it.lowercase() }.filter { it.isNotEmpty() and !filerWords.contains(it) }
-
-            val post = PostData(
+            val post = ListingLogic.post(
                 postUuid,
                 currentUid,
                 currentUsername,
                 currentImage,
                 currentContactNumber,
-                imageUri.toString(),
+                { imageUri.toString() },
                 title,
                 description,
                 location,
@@ -241,25 +254,23 @@ class PostRepository @Inject constructor(
                 rooms,
                 squareFootage,
                 city,
-                System.currentTimeMillis(),
-                searchTerms
+                furnished,
+                petFriendly,
+                filerWords,
+                System::currentTimeMillis
             )
             db.collection(POSTS).document(postUuid).set(post).addOnSuccessListener {
                     popupNotification.value = Event("Post successfully created")
-//                    userViewModel.inProgress.value = false
                     refreshPosts()
                     getAllPosts()
                     onPostSuccess.invoke()
                 }.addOnFailureListener { exc ->
                     popupNotification.value =
                         Event(ExceptionHandler.handleException(exc, "Unable to create post"))
-//                    userViewModel.inProgress.value = false
                 }
         } else {
             popupNotification.value =
                 Event(ExceptionHandler.handleException(customMessage = "Error: username unavailable. Unable to create post"))
-//            userViewModel.logOut()
-//            userViewModel.inProgress.value = false
         }
     }
 
@@ -273,21 +284,19 @@ class PostRepository @Inject constructor(
         rooms: Int,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit,
     ) {
-//        userViewModel.inProgress.value = true
         val currentUid = auth.currentUser?.uid
         val userData = mutableStateOf<UserData?>(null)
         if (currentUid != null) {
             db.collection(USERS).document(currentUid).get().addOnSuccessListener {
                     val user = it.toObject<UserData>()
                     userData.value = user
-//                    inProgress.value = false
                     ThemeState.darkModeState.value = userData.value?.darkMode!!
                     refreshPosts()
-                    //                postVm.getAllPosts()
                 }.addOnFailureListener { exc ->
-//                    inProgress.value = false
                     popupNotification.value =
                         Event(ExceptionHandler.handleException(exc, "Cannot retrieve user data"))
                 }
@@ -300,25 +309,13 @@ class PostRepository @Inject constructor(
             if (postId != null) {
                 db.collection(POSTS).document(postId).get().addOnSuccessListener {
                         val filler = MainActivity.filerWords
-                        val searchTerms =
-                            title.split(" ", ".", ",", "?", "!", "#", ":").map { it.lowercase() }
-                                .filter { it.isNotEmpty() and !filler.contains(it) } + location.split(
-                                    " ",
-                                    ".",
-                                    ",",
-                                    "?",
-                                    "!",
-                                    "#",
-                                    ":"
-                                ).map { it.lowercase() }
-                                .filter { it.isNotEmpty() and !filler.contains(it) }
-                        val editPost = PostData(
+                        val editPost = ListingLogic.post(
                             postId,
                             currentUid,
                             currentUsername,
                             currentImage,
                             currentContactNumber,
-                            imageUri.toString(),
+                            { imageUri.toString() },
                             title,
                             description,
                             location,
@@ -326,28 +323,27 @@ class PostRepository @Inject constructor(
                             rooms,
                             squareFootage,
                             city,
-                            System.currentTimeMillis(),
-                            searchTerms
+                            furnished,
+                            petFriendly,
+                            filler,
+                            System::currentTimeMillis
                         )
                         it.reference.update(editPost.toMap()).addOnSuccessListener {
                                 refreshPosts()
                                 getAllPosts()
                                 onPostSuccess.invoke()
-//                                userViewModel.inProgress.value = false
                             }.addOnFailureListener {
                                 popupNotification.value = Event(
                                     ExceptionHandler.handleException(
                                         it, "Cannot update post"
                                     )
                                 )
-//                                userViewModel.inProgress.value = false
                             }
                     }
             }
         } else {
             popupNotification.value =
                 Event(ExceptionHandler.handleException(customMessage = "Error: post unavailable. Unable to create post"))
-//            userViewModel.inProgress.value = false
         }
     }
 
@@ -360,6 +356,8 @@ class PostRepository @Inject constructor(
         rooms: String,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit
     ) {
         uploadImage(imageUri) {
@@ -372,6 +370,8 @@ class PostRepository @Inject constructor(
                 rooms = rooms.toInt(),
                 squareFootage = squareFootage,
                 city = city,
+                furnished = furnished,
+                petFriendly = petFriendly,
                 onPostSuccess = onPostSuccess
             )
         }
@@ -387,6 +387,8 @@ class PostRepository @Inject constructor(
         rooms: String,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit
     ) {
         onEditPostData(
@@ -399,13 +401,13 @@ class PostRepository @Inject constructor(
             rooms = rooms.toInt(),
             squareFootage = squareFootage,
             city = city,
+            furnished = furnished,
+            petFriendly = petFriendly,
             onPostSuccess = onPostSuccess
         )
     }
 
     private fun uploadImage(uri: Uri, onSuccess: (Uri) -> Unit) {
-//        inProgress.value = true;
-
         val storageReference = storage.reference
         val uuid = UUID.randomUUID()
         val imageReference = storageReference.child("images/$uuid")
@@ -417,7 +419,6 @@ class PostRepository @Inject constructor(
         }.addOnFailureListener { exc ->
                 popupNotification.value =
                     Event(ExceptionHandler.handleException(exc, "Unable to upload image"))
-//                inProgress.value = false
             }
     }
 }

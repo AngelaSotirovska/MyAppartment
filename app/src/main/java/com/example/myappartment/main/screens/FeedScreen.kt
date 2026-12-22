@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,9 +19,6 @@ import com.example.myappartment.viewModel.UserViewModel
 
 @Composable
 fun FeedScreen(navController: NavController, vm: UserViewModel, postVm: PostViewModel) {
-
-//    val allPostsLoading = vm.allPostsProgress.value
-//    val allPosts = vm.allPosts.value
     val allPostsLoading = postVm.allPostsProgress.value
     val allPosts = postVm.allPosts.value
 
@@ -29,17 +27,32 @@ fun FeedScreen(navController: NavController, vm: UserViewModel, postVm: PostView
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(80.dp)
+                    .height(100.dp)
+                    .width(150.dp)
                     .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    painter = painterResource(id = if(ThemeState.darkModeState.value) R.drawable.ic_logo_dark else R.drawable.ic_logo_light), modifier = Modifier
-                        .width(90.dp)
-                        .height(70.dp), contentDescription = null
+                    painter = painterResource(id = if(ThemeState.darkModeState.value) R.drawable.iznajmi_stan_dark else R.drawable.iznajmi_stan), modifier = Modifier
+                        .width(150.dp)
+                        .height(150.dp), contentDescription = null
                 )
             }
+//            Box(
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .height(90.dp)
+//                    .padding(top = 8.dp, bottom = 0.dp)
+//                    .clipToBounds(),
+//                contentAlignment = Alignment.Center
+//            ) {
+//                Image(
+//                    painter = painterResource(id = if(ThemeState.darkModeState.value) R.drawable.iznajmi_stan_dark else R.drawable.iznajmi_stan), modifier = Modifier
+//                        .size(90.dp),
+//                    contentDescription = null
+//                )
+//            }
             LineDivider()
             PostList(
                 vm = vm,
@@ -52,14 +65,9 @@ fun FeedScreen(navController: NavController, vm: UserViewModel, postVm: PostView
                 noPostsMessage = stringResource(R.string.noPostsAvailable)
             ) { post ->
                 vm.getUserById(post.userId)
-//                navigateTo(navController, DestinationScreen.SinglePost, NavParam("post", post))
                 navController.currentBackStackEntry?.savedStateHandle?.set("post", post)
                 navController.navigate(Graph.DETAILS)
             }
-//        BottomNavigationMenu(
-//            selectedItem = BottomNavigationItem.FEED,
-//            navController = navController
-//        )
         }
     }
 }

@@ -2,14 +2,20 @@ package com.example.myappartment
 
 import android.os.Bundle
 import android.os.Parcelable
-import android.util.Log
-import androidx.activity.ComponentActivity
+import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
@@ -25,22 +31,33 @@ import com.example.myappartment.viewModel.UserViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("mk"))
+        }
         var isRestore = false
-
-        if(intent.hasExtra("restore")){
+        if (intent.hasExtra("restore")) {
             isRestore = intent.getBooleanExtra("restore", true)
         }
-        Log.i("restore", isRestore.toString())
         setContent {
             MyAppartmentTheme {
-                window?.setStatusBarColor(MaterialTheme.colors.primary.toArgb())
+                val systemBarColor = MaterialTheme.colors.primary
+                SideEffect {
+                    window.statusBarColor = systemBarColor.toArgb()
+                    window.navigationBarColor = systemBarColor.toArgb()
+                    WindowCompat.setDecorFitsSystemWindows(window, true)
+                    WindowCompat.getInsetsController(window, window.decorView)?.apply {
+                        isAppearanceLightStatusBars = systemBarColor.luminance() > 0.5f
+                        isAppearanceLightNavigationBars = systemBarColor.luminance() > 0.5f
+                    }
+                }
                 Surface(
                     color = MaterialTheme.colors.background
                 ) {
-                    MyApp(isRestore = isRestore)
+                    MyApp(isRestore)
                 }
             }
         }
@@ -71,7 +88,10 @@ sealed class DestinationScreen(val route: String) {
     object Splash : DestinationScreen("splash")
     object OpenImage : DestinationScreen("image")
     object Chat : DestinationScreen("chat/{userId}") {
-        fun createRoute(userId: String) = "chat/$userId"
+        fun createRoute(userId: String) = "chat/${Uri.encode(userId)}"
+    }
+    object SharedPost : DestinationScreen("sharedpost/{postId}") {
+        fun createRoute(postId: String) = "sharedpost/${Uri.encode(postId)}"
     }
 
 }

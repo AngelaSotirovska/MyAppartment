@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.myappartment.DestinationScreen
 import com.example.myappartment.R
+import com.example.myappartment.authentication.AuthValidation
 import com.example.myappartment.main.common.CheckSignIn
 import com.example.myappartment.main.common.ProgressSpinner
 import com.example.myappartment.navigateTo
@@ -60,9 +61,12 @@ fun SignupScreen(navController: NavController, vm: UserViewModel) {
             val usernameState = remember { mutableStateOf(TextFieldValue()) }
             val emailState = remember { mutableStateOf(TextFieldValue()) }
             val passwordState = remember { mutableStateOf(TextFieldValue()) }
+            val isSignupEnabled = AuthValidation.signupEnabled(
+                usernameState.value.text, emailState.value.text, passwordState.value.text
+            )
 
             Image(
-                painter = painterResource(id = R.drawable.logo4),
+                painter = painterResource(id = R.drawable.iznajmi_stan),
                 contentDescription = null,
                 modifier = Modifier
                     .width(250.dp)
@@ -119,12 +123,12 @@ fun SignupScreen(navController: NavController, vm: UserViewModel) {
             Button(
                 onClick = {
                     focus.clearFocus(force = true)
-                    vm.onSignup(
-                        usernameState.value.text,
-                        emailState.value.text,
-                        passwordState.value.text
+                    val input = AuthValidation.signupInput(
+                        usernameState.value.text, emailState.value.text, passwordState.value.text
                     )
+                    vm.onSignup(input.username, input.email, input.password)
                 },
+                enabled = isSignupEnabled,
                 modifier = Modifier.padding(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = LightPink,

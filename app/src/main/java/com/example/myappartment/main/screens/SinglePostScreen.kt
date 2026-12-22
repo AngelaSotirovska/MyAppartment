@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -22,9 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -47,25 +44,32 @@ val showSideSettings = mutableStateOf(false)
 fun SinglePostScreen(
     navController: NavController, vm: UserViewModel, postVm: PostViewModel, post: PostData
 ) {
-    val userData = vm.getUserDataById.value
-    val isCurrentUser = vm.userData.value?.userId != userData?.userId
-    val userDataLoading = vm.getUserDataByIdLoading.value
-    post.postId?.let { postVm.getPostById(it) }
-
-    val getPost by remember { derivedStateOf { postVm.post } }
-
-//    val getPost = postVm.post
+    var loadedPost by remember(post.postId) { mutableStateOf<PostData?>(null) }
+    var loading by remember(post.postId) { mutableStateOf(true) }
+    var loadFailed by remember(post.postId) { mutableStateOf(false) }
+    var userData by remember(post.postId) { mutableStateOf<UserData?>(null) }
+    LaunchedEffect(post.postId) {
+        val id = post.postId
+        if (id.isNullOrBlank()) {
+            loading = false
+        } else {
+            postVm.loadPost(id) { result ->
+                loadedPost = result.getOrNull()
+                loadFailed = result.isFailure
+                loading = false
+                loadedPost?.userId?.let { vm.getUser(it) { user -> userData = user } }
+            }
+        }
+    }
 
     val scrollState = rememberScrollState()
 
-    if (userDataLoading) ProgressSpinner()
+    if (loading) ProgressSpinner()
     post.let {
         Column(
             modifier = Modifier
-                .verticalScroll(scrollState)
+                .fillMaxSize()
                 .padding(8.dp)
-                .fillMaxWidth()
-                .wrapContentHeight()
         ) {
             Row(
                 modifier = Modifier
@@ -75,13 +79,13 @@ fun SinglePostScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Back",
+                Text(text = stringResource(R.string.back),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .padding(8.dp)
                         .clickable { navController.popBackStack() })
 
-                if (getPost.value?.userId == vm.userData.value?.userId) {
+                if (loadedPost?.userId != null && loadedPost?.userId == vm.userData.value?.userId) {
                     IconButton(onClick = {
                         showSideSettings.value = true
                     }) {
@@ -90,18 +94,28 @@ fun SinglePostScreen(
                 }
             }
             LineDivider()
-            getPost.value?.let { it1 ->
-                SinglePostDisplay(
-                    navController = navController,
-                    vm = vm,
-                    post = it1,
-                    user = userData,
-                    isCurrentUser = isCurrentUser
-                )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scrollState)
+                    .fillMaxWidth()
+            ) {
+                loadedPost?.let { it1 ->
+                    SinglePostDisplay(
+                        navController = navController,
+                        vm = vm,
+                        post = it1,
+                        user = userData,
+                        isCurrentUser = vm.userData.value?.userId != null && it1.userId != null && vm.userData.value?.userId != it1.userId
+                    )
+                }
+                if (!loading && loadedPost == null) {
+                    Text(stringResource(if (loadFailed) R.string.postLoadFailed else R.string.postNoLongerAvailable))
+                }
             }
         }
         if (showSideSettings.value) {
-            SideSettingsDropdown(navController, postVm, post)
+            loadedPost?.let { SideSettingsDropdown(navController, postVm, it) }
         }
     }
 }
@@ -115,157 +129,200 @@ fun SinglePostDisplay(
     user: UserData?,
     isCurrentUser: Boolean?
 ) {
-    val date = post.time?.let { Date(it) }
+    val date = post.time?.let { Date(it) } ?: Date()
     val dateFormat = SimpleDateFormat("dd/MM/yyyy hh:mm").format(date)
+    val resources = LocalContext.current.resources
+    val rooms = post.rooms ?: 0
+    val roomsText = resources.getQuantityString(R.plurals.rooms_format, rooms, rooms)
+    val squareFootageText = post.squareFootage?.let { stringResource(R.string.squareMeter, it) }.orEmpty()
+    val priceText = post.price?.let { stringResource(R.string.priceEuros, it) }.orEmpty()
 
-    Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            backgroundColor = MaterialTheme.colors.secondary
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically
-            ) {
-                UserImageCard(
-                    userImage = user?.imageUrl,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .padding(start = 8.dp)
-                )
-                Text(text = user?.username ?: "", Modifier.padding(start = 8.dp))
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-                .padding(bottom = 10.dp, start = 8.dp), contentAlignment = Alignment.CenterStart
-        ) {
-            Text(
-                text = post.title ?: "",
-                fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
-                textAlign = TextAlign.Start,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .padding(8.dp)
-        ) {
-            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box {
-                    ImageComposable(data = post.postImage,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(220.dp)
-                            .clip(
-                                RoundedCornerShape(percent = 10)
-                            )
-                            .clickable {
-                                navController.currentBackStackEntry?.savedStateHandle?.set(
-                                    key = "imageUrl", value = post.postImage
-                                )
-                                navigateTo(
-                                    navController = navController,
-                                    destination = DestinationScreen.OpenImage
-                                )
-                            })
-
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_zoom_in),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .alpha(0.7f)
-                            .size(60.dp)
-                            .padding(5.dp)
-                            .align(Alignment.Center),
-                        colorFilter = ColorFilter.tint(Color.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UserImageCard(
+                        userImage = user?.imageUrl,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Text(
+                        text = user?.username ?: "",
+                        modifier = Modifier.padding(start = 10.dp),
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                Column(modifier = Modifier.padding(15.dp)) {
-                    val resources = LocalContext.current.resources
-                    val rooms = post.rooms!!
-
-                    Text(
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        text = resources.getQuantityString(R.plurals.rooms_format, rooms, rooms)
-                    )
-                    Text(modifier = Modifier.padding(bottom = 8.dp), text = buildAnnotatedString {
-                        if (post.squareFootage == null) {
-                            append("")
-                        } else {
-                            append(
-                                stringResource(
-                                    R.string.squareMeter, "${post.squareFootage}"
-                                )
-                            )
-//                                append("${post.squareFootage} m")
-//                                withStyle(superscript) {
-//                                    append("2")
-//                                }
-                        }
-                    })
-                    Text(
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        text = if (post.price == null) "" else "${post.price} euros"
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.createdOn, dateFormat),
+                    style = MaterialTheme.typography.caption
+                )
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp)
-                .padding(bottom = 16.dp)
-                .padding(8.dp)
-        ) {
+
+        Column(modifier = Modifier.padding(horizontal = 4.dp)) {
             Text(
-                text = if (post.description == null) "" else "${post.description}",
-                textAlign = TextAlign.Justify
+                text = post.title ?: "",
+                fontWeight = FontWeight.Bold,
+                fontSize = 28.sp
             )
         }
-        Column(
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp)
+                .height(320.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable {
+                    navController.currentBackStackEntry?.savedStateHandle?.set(
+                        key = "imageUrl", value = post.postImage
+                    )
+                    navigateTo(
+                        navController = navController,
+                        destination = DestinationScreen.OpenImage
+                    )
+                }
         ) {
-            Text(text = if (user?.contactNumber == null) "" else "Contact: ${user.contactNumber}")
-            Text(text = "Created on: $dateFormat", modifier = Modifier.padding(top = 8.dp))
+            ImageComposable(
+                data = post.postImage,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(10.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_zoom_in),
+                    contentDescription = null,
+                    modifier = Modifier.size(38.dp),
+                    colorFilter = ColorFilter.tint(Color.White)
+                )
+            }
         }
 
-        if (isCurrentUser == true) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            backgroundColor = MaterialTheme.colors.secondary
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = {
-                        navController.currentBackStackEntry?.savedStateHandle?.set(
-                            "userId",
-                            post.userId
-                        )
-                        post.userId?.let { vm.getConversationMessages(it) }
-                        navController.navigate(DestinationScreen.Chat.route)
-                    },
-                    modifier = Modifier.width(150.dp),
-                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Transparent),
-                    elevation = ButtonDefaults.elevation(
-                        defaultElevation = 0.dp, pressedElevation = 0.dp, disabledElevation = 0.dp
-                    ),
-                    shape = RoundedCornerShape(10)
-                ) {
+                Text(text = stringResource(R.string.postCardDetails, rooms, post.squareFootage ?: ""))
+                if (priceText.isNotBlank()) {
                     Text(
-                        text = stringResource(R.string.openChat),
-                        color = MaterialTheme.colors.onSecondary
+                        text = priceText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
                     )
                 }
+                if (post.furnished == true || post.petFriendly == true) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (post.furnished == true) {
+                            Text(
+                                text = stringResource(R.string.furnished),
+                                fontSize = 14.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colors.background)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        if (post.petFriendly == true) {
+                            Text(
+                                text = stringResource(R.string.petFriendly),
+                                fontSize = 14.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colors.background)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            backgroundColor = MaterialTheme.colors.secondary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (post.location.isNullOrBlank().not()) {
+                    Text(
+                        text = post.location ?: "",
+                        style = MaterialTheme.typography.body2
+                    )
+                }
+                Text(text = post.description ?: "", style = MaterialTheme.typography.body1)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            backgroundColor = MaterialTheme.colors.secondary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val contactNumber = user?.contactNumber
+                if (contactNumber != null) {
+                    Text(text = stringResource(R.string.contact, contactNumber))
+                }
+                Text(text = roomsText)
+                if (squareFootageText.isNotBlank()) {
+                    Text(text = squareFootageText)
+                }
+            }
+        }
+
+        if (isCurrentUser == true) {
+            OutlinedButton(
+                onClick = {
+                    val userId = post.userId
+                    if (!userId.isNullOrBlank()) {
+                        navController.navigate(DestinationScreen.Chat.createRoute(userId))
+                        if (!post.postId.isNullOrBlank()) {
+                            navController.currentBackStackEntry?.savedStateHandle?.set("pendingPost", post)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(backgroundColor = Color.Transparent),
+                elevation = ButtonDefaults.elevation(
+                    defaultElevation = 0.dp, pressedElevation = 0.dp, disabledElevation = 0.dp
+                ),
+                shape = RoundedCornerShape(10)
+            ) {
+                Text(
+                    text = stringResource(R.string.openChat),
+                    color = MaterialTheme.colors.onSecondary
+                )
             }
         }
 
@@ -291,7 +348,7 @@ fun SideSettingsDropdown(
             expanded = showSideSettings.value,
             onDismissRequest = { showSideSettings.value = false },
             modifier = Modifier
-                .width(100.dp)
+                .width(140.dp)
                 .background(
                     MaterialTheme.colors.secondary
                 )
@@ -299,10 +356,10 @@ fun SideSettingsDropdown(
             items.forEachIndexed { index, s ->
                 DropdownMenuItem(onClick = {
                     showSideSettings.value = false
-                    if (s == "Edit") {
+                    if (index == 0) {
                         navController.currentBackStackEntry?.savedStateHandle?.set("post", post)
                         navController.navigate(DestinationScreen.EditPost.route)
-                    } else if (s == "Delete") {
+                    } else {
                         navController.popBackStack()
                         postVm.deletePost(post)
                     }
@@ -316,4 +373,3 @@ fun SideSettingsDropdown(
         }
     }
 }
-

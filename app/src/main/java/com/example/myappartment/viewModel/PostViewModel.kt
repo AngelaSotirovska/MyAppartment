@@ -34,6 +34,11 @@ class PostViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             postRepository.getPostById(postId)
         }
+
+    }
+
+    fun loadPost(postId: String, onResult: (Result<PostData?>) -> Unit) {
+        postRepository.loadPost(postId, onResult)
     }
 
     fun deletePost(post: PostData) {
@@ -54,6 +59,21 @@ class PostViewModel @Inject constructor(
         }
     }
 
+    fun filterPosts(
+        minPrice: Int? = null,
+        maxPrice: Int? = null,
+        minRooms: Int? = null,
+        maxRooms: Int? = null,
+        furnished: Boolean? = null,
+        petFriendly: Boolean? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            postRepository.filterPostsByAttributes(
+                minPrice, maxPrice, minRooms, maxRooms, furnished, petFriendly
+            )
+        }
+    }
+
     fun onNewPost(
         imageUri: Uri,
         title: String,
@@ -63,6 +83,8 @@ class PostViewModel @Inject constructor(
         rooms: String,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -75,6 +97,8 @@ class PostViewModel @Inject constructor(
                 rooms,
                 squareFootage,
                 city,
+                furnished,
+                petFriendly,
                 onPostSuccess
             )
         }
@@ -90,6 +114,8 @@ class PostViewModel @Inject constructor(
         rooms: String,
         squareFootage: String,
         city: String,
+        furnished: Boolean = false,
+        petFriendly: Boolean = false,
         onPostSuccess: () -> Unit
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -103,6 +129,8 @@ class PostViewModel @Inject constructor(
                 rooms,
                 squareFootage,
                 city,
+                furnished,
+                petFriendly,
                 onPostSuccess
             )
         }

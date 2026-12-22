@@ -21,6 +21,8 @@ data class PostData(
     val city: String? = null,
     val time: Long? = null,
     val searchTerms: List<String>? = null,
+    val furnished: Boolean? = false,
+    val petFriendly: Boolean? = false,
 ): Parcelable {
     constructor(parcel: Parcel) : this(
         parcel.readString(),
@@ -37,7 +39,9 @@ data class PostData(
         parcel.readString(),
         parcel.readString(),
         parcel.readValue(Long::class.java.classLoader) as? Long,
-        parcel.createStringArrayList()
+        parcel.createStringArrayList(),
+        parcel.readByte() != 0.toByte(),
+        parcel.readByte() != 0.toByte()
     ) {
     }
 
@@ -57,6 +61,8 @@ data class PostData(
         parcel.writeString(city)
         parcel.writeValue(time)
         parcel.writeStringList(searchTerms)
+        parcel.writeByte(if (furnished == true) 1 else 0)
+        parcel.writeByte(if (petFriendly == true) 1 else 0)
     }
 
     override fun describeContents(): Int {
@@ -88,7 +94,9 @@ data class PostData(
         "squareFootage" to squareFootage,
         "city" to city,
         "time" to time,
-        "searchTerms" to searchTerms
+        "searchTerms" to searchTerms,
+        "furnished" to furnished,
+        "petFriendly" to petFriendly
     )
 }
 

@@ -11,10 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myappartment.data.PostData
+import com.example.myappartment.R
 import com.example.myappartment.viewModel.UserViewModel
 
 @Composable
@@ -54,7 +56,7 @@ fun PostItem(item: PostData, vm: UserViewModel, onPostClick: (PostData) -> Unit)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .wrapContentHeight()
             .padding(8.dp)
             .clickable { item?.let { post -> onPostClick(post) } },
         shape = MaterialTheme.shapes.medium,
@@ -69,19 +71,40 @@ fun PostItem(item: PostData, vm: UserViewModel, onPostClick: (PostData) -> Unit)
             )
             Column(
                 modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.SpaceAround
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = item.title ?: "",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 16.sp,
                     maxLines = 2
                 )
+                Text(
+                    text = stringResource(
+                        R.string.postCardDetails,
+                        item.rooms ?: 0,
+                        item.squareFootage ?: ""
+                    ),
+                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.caption
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
-                    horizontalArrangement = Arrangement.End
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = if (item.price == null) "" else "${item.price} euros")
+                    if (item.furnished == true) {
+                        Text(
+                            text = stringResource(R.string.furnished),
+                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.caption
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.monthlyPrice, item.price ?: ""),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
             }
         }

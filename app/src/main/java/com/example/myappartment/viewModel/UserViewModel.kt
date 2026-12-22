@@ -30,8 +30,6 @@ class UserViewModel @Inject constructor(
 
 
     init {
-//        userRepository.logOut()
-
         if (userRepository.currentUser != null) {
             userData.value = userRepository.userData.value
         }
@@ -88,10 +86,8 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    fun sendMessage(message: Message) {
-        viewModelScope.launch(Dispatchers.IO) {
-            userRepository.sendMessage(message);
-        }
+    fun sendMessage(message: Message, onComplete: (Boolean) -> Unit = {}) {
+        userRepository.sendMessage(message, onComplete)
     }
 
     fun getConversationMessages(otherUserId: String) {
@@ -100,11 +96,8 @@ class UserViewModel @Inject constructor(
         }
     }
 
-    fun listenForConversationMessages(otherUserId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            userRepository.listenForConversationMessages(otherUserId)
-        }
-    }
+    fun listenForConversationMessages(otherUserId: String) =
+        userRepository.listenForConversationMessages(otherUserId)
 
     fun fetchAllConversations() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -125,8 +118,6 @@ class UserViewModel @Inject constructor(
     }
 
     fun getUser(id: String, callback: (UserData?) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            userRepository.getUser(id, callback)
-        }
+        userRepository.getUser(id, callback)
     }
 }

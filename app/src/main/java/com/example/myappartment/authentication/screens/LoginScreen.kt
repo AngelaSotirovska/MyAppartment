@@ -26,6 +26,7 @@ import androidx.navigation.NavController
 import com.example.myappartment.DestinationScreen
 import com.example.myappartment.R
 import com.example.myappartment.ThemeState
+import com.example.myappartment.authentication.AuthValidation
 import com.example.myappartment.main.common.CheckSignIn
 import com.example.myappartment.main.common.ProgressSpinner
 import com.example.myappartment.navigateTo
@@ -58,18 +59,8 @@ fun LoginScreen(navController: NavController, vm: UserViewModel) {
             var isEmailValid by remember { mutableStateOf(true) }
             val passwordState = remember { mutableStateOf(TextFieldValue()) }
             var isPasswordEmpty by remember { mutableStateOf(false) }
-
-//            Image(
-//                painter = painterResource(id = R.drawable.logo4),
-//                contentDescription = null,
-//                modifier = Modifier
-//                    .width(250.dp)
-//                    .height(250.dp)
-//                    .padding(top = 16.dp)
-//                    .padding(8.dp)
-//            )
             Image(
-                painter = painterResource(id = if(ThemeState.darkModeState.value) R.drawable.ic_logo_dark else R.drawable.ic_logo_light),
+                painter = painterResource(id = if(ThemeState.darkModeState.value) R.drawable.iznajmi_stan_dark else R.drawable.iznajmi_stan),
                 modifier = Modifier
                     .width(250.dp)
                     .height(250.dp)
@@ -104,14 +95,11 @@ fun LoginScreen(navController: NavController, vm: UserViewModel) {
                 ),
                 label = { Text(text = stringResource(R.string.email)) }
             )
-//            if (!isEmailValid) {
-//                Text(text = "Please enter a valid email", color = Color.Red)
-//            }
             OutlinedTextField(
                 value = passwordState.value,
                 onValueChange = {
                     passwordState.value = it
-                    isPasswordEmpty = it.text.isNotEmpty()},
+                    isPasswordEmpty = AuthValidation.loginPasswordPresent(it.text)},
                 modifier = Modifier
                     .padding(8.dp)
                     .bringIntoViewRequester(bringIntoViewRequester)
@@ -136,7 +124,7 @@ fun LoginScreen(navController: NavController, vm: UserViewModel) {
                     focus.clearFocus(force = true)
                     vm.onLogin(emailState.value.text, passwordState.value.text)
                 },
-                enabled = (isEmailValid && isPasswordEmpty),
+                enabled = AuthValidation.loginEnabled(isEmailValid, isPasswordEmpty),
                 modifier = Modifier.padding(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     backgroundColor = LightPink,
@@ -164,6 +152,5 @@ fun LoginScreen(navController: NavController, vm: UserViewModel) {
 }
 
 fun validateEmail(email: String):Boolean {
-    val emailRegex = Regex("^\\S+@\\S+\\.\\S+$")
-    return emailRegex.matches(email)
+    return AuthValidation.loginEmailValid(email)
 }

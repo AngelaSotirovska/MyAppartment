@@ -8,7 +8,6 @@ import com.example.myappartment.DestinationScreen
 import com.example.myappartment.Graph
 import com.example.myappartment.data.PostData
 import com.example.myappartment.main.screens.AddNewPost
-import com.example.myappartment.main.screens.ChatScreen
 import com.example.myappartment.main.screens.ImageScreen
 import com.example.myappartment.main.screens.SinglePostScreen
 import com.example.myappartment.viewModel.PostViewModel
@@ -39,12 +38,6 @@ fun NavGraphBuilder.detailsNavGraph(navController: NavHostController, vm: UserVi
                 navController.previousBackStackEntry?.savedStateHandle?.get<String>("imageUrl")
             postImageUrl?.let {
                 ImageScreen(navController = navController, imageUrl = postImageUrl)
-            }
-        }
-        composable(DestinationScreen.Chat.route) { navBackStackEntry ->
-            val userId = navBackStackEntry.arguments?.getString("userId")
-            userId?.let {
-                ChatScreen(navController = navController, vm = vm, otherUserId = userId)
             }
         }
     }

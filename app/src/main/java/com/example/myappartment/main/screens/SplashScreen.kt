@@ -20,22 +20,21 @@ import com.example.myappartment.ui.theme.LightPink
 import com.example.myappartment.viewModel.UserViewModel
 import kotlinx.coroutines.delay
 
-
 @Composable
 fun SplashScreen(navController: NavController, vm: UserViewModel) {
-
-    LaunchedEffect(key1 = true) {
+    LaunchedEffect(Unit) {
         delay(3000)
         navigateTo(navController, DestinationScreen.Login)
     }
 
     Box(
-        contentAlignment = Alignment.Center, modifier = Modifier
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
             .fillMaxSize()
             .background(color = LightPink)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.logo),
+            painter = painterResource(id = R.drawable.iznajmi_stan),
             modifier = Modifier
                 .width(200.dp)
                 .height(350.dp),

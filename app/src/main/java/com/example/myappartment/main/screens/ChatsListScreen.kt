@@ -26,14 +26,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import com.example.myappartment.main.common.UserImageCard
 import com.example.myappartment.R
+import com.example.myappartment.DestinationScreen
 import com.example.myappartment.data.ConversationData
 import com.example.myappartment.viewModel.UserViewModel
 import java.text.SimpleDateFormat
@@ -51,7 +52,6 @@ fun ChatsListScreen(navController: NavController, vm: UserViewModel) {
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -60,7 +60,7 @@ fun ChatsListScreen(navController: NavController, vm: UserViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Messages",
+                text = stringResource(R.string.messages),
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -76,8 +76,8 @@ fun ChatsListScreen(navController: NavController, vm: UserViewModel) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("No messages yet", fontSize = 16.sp)
-                    Text("Start a conversation!", fontSize = 12.sp, color = Color.Gray)
+                    Text(stringResource(R.string.noMessages), fontSize = 16.sp)
+                    Text(stringResource(R.string.startConversation), fontSize = 12.sp, color = Color.Gray)
                 }
             }
         } else {
@@ -87,7 +87,7 @@ fun ChatsListScreen(navController: NavController, vm: UserViewModel) {
                         conversation = conversation,
                         onClick = {
                             conversation.otherUserId?.let { userId ->
-                                navController.navigate("chat/$userId")
+                                navController.navigate(DestinationScreen.Chat.createRoute(userId))
                             }
                         }
                     )
@@ -111,18 +111,15 @@ fun ConversationItem(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // User avatar and info
         Row(
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_profile),
-                contentDescription = null,
+            UserImageCard(
+                userImage = conversation.otherUserImage,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(CircleShape)
                     .border(1.5.dp, MaterialTheme.colors.secondary, CircleShape)
             )
             
@@ -130,20 +127,20 @@ fun ConversationItem(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = conversation.otherUserName ?: "Unknown",
+                    text = conversation.otherUserName ?: stringResource(R.string.unknownUser),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
                 Text(
-                    text = conversation.lastMessage ?: "",
+                    text = if (conversation.lastPostId != null && conversation.lastMessage.isNullOrBlank()) {
+                        stringResource(R.string.sharedPost, conversation.lastPostTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.postFallback))
+                    } else conversation.lastMessage.orEmpty(),
                     maxLines = 1,
                     fontSize = 13.sp,
                     color = Color.Gray
                 )
             }
         }
-        
-        // Time and unread badge
         Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(4.dp)

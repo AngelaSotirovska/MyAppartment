@@ -7,10 +7,13 @@ import androidx.compose.ui.graphics.Color
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.Composable
@@ -24,11 +27,11 @@ import androidx.compose.ui.graphics.Color.Companion.Transparent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.myappartment.*
 import com.example.myappartment.R
-import com.example.myappartment.main.common.LineDivider
 import com.example.myappartment.main.common.ProgressSpinner
 import com.example.myappartment.main.common.UserImageCard
 import com.example.myappartment.viewModel.UserViewModel
@@ -62,9 +65,6 @@ fun EditProfileScreen(navController: NavController, vm: UserViewModel) {
             onBack = { navigateTo(navController = navController, DestinationScreen.Profile) },
             onLogOut = {
                 vm.logOut()
-//                navController.navigate(route = DestinationScreen.Login.route){
-//                    popUpTo(0)
-//                }
                 activity?.finish()
                 val restoreIntent = Intent(activity, MainActivity::class.java)
                 restoreIntent.putExtra("restore", true)
@@ -91,150 +91,157 @@ fun EditProfileContent(
 ) {
     val scrollState = rememberScrollState()
     val imageUrl = vm.userData.value?.imageUrl
-    Column {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colors.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text(
+                    text = stringResource(R.string.back),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = stringResource(R.string.editProfile),
+                style = MaterialTheme.typography.h6,
+                fontWeight = FontWeight.SemiBold
+            )
+            TextButton(onClick = onSave) {
+                Text(
+                    text = stringResource(R.string.save),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
-                .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 4.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = 2.dp,
+                backgroundColor = MaterialTheme.colors.background,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colors.onSecondary.copy(alpha = 0.12f)
+                )
             ) {
-                Text(
-                    text = stringResource(R.string.back),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onBack.invoke() })
-                Text(
-                    text = stringResource(R.string.save),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onSave.invoke() })
-
+                EditProfileImage(imageUrl = imageUrl, vm = vm)
             }
-            LineDivider()
+            Spacer(modifier = Modifier.height(16.dp))
 
-            EditProfileImage(imageUrl = imageUrl, vm = vm)
-
-            LineDivider()
-            Row(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 2.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = 2.dp,
+                backgroundColor = MaterialTheme.colors.background
             ) {
-                Text(text = stringResource(R.string.name), modifier = Modifier.width(200.dp))
-                TextField(
-                    value = name, onValueChange = onNameChange,
-                    colors = TextFieldDefaults.textFieldColors(
-                        backgroundColor = Transparent,
-                        textColor = MaterialTheme.colors.onSecondary
+                Column(modifier = Modifier.padding(16.dp)) {
+                    ProfileInputField(
+                        value = name,
+                        label = stringResource(R.string.name),
+                        onValueChange = onNameChange
                     )
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = stringResource(R.string.lastName), modifier = Modifier.width(200.dp))
-                TextField(
-                    value = lastname, onValueChange = onLastnameChange,
-                    colors = TextFieldDefaults.textFieldColors(
-                        backgroundColor = Transparent,
-                        textColor = MaterialTheme.colors.onSecondary
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ProfileInputField(
+                        value = lastname,
+                        label = stringResource(R.string.lastName),
+                        onValueChange = onLastnameChange
                     )
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = stringResource(R.string.username), modifier = Modifier.width(200.dp))
-                TextField(
-                    value = username, onValueChange = onUsernameChange,
-                    colors = TextFieldDefaults.textFieldColors(
-                        backgroundColor = Transparent,
-                        textColor = MaterialTheme.colors.onSecondary
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ProfileInputField(
+                        value = username,
+                        label = stringResource(R.string.username),
+                        onValueChange = onUsernameChange
                     )
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = stringResource(R.string.contactInformation), modifier = Modifier.width(200.dp))
-                TextField(
-                    value = contact, onValueChange = onContactChange,
-                    colors = TextFieldDefaults.textFieldColors(
-                        backgroundColor = Transparent,
-                        textColor = MaterialTheme.colors.onSecondary
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ProfileInputField(
+                        value = contact,
+                        label = stringResource(R.string.contactInformation),
+                        onValueChange = onContactChange,
+                        isForNumbers = true
                     )
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Row(
-                modifier = Modifier
-                    .padding(top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(text = stringResource(R.string.darkMode))
-                Switch(
-                    checked = ThemeState.darkModeState.value,
-                    onCheckedChange = { vm.changeMode(!ThemeState.darkModeState.value) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colors.primary,
-                        uncheckedThumbColor = Color.DarkGray,
-                        checkedTrackColor = MaterialTheme.colors.primary,
-                        uncheckedTrackColor = Color.DarkGray,
-                    )
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .padding(top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-
-//                Button(onClick = {
-//                    vm.changeMode(!ThemeState.darkModeState.value)
-//                }) {
-//                    Text(text = if (ThemeState.darkModeState.value) "Switch to light mode" else "Switch to dark mode")
-//                }
-                OutlinedButton(
-                    onClick = {
-                        onLogOut.invoke()
-                        ThemeState.darkModeState.value = false
-                    },
-                    modifier = Modifier
-                        .width(150.dp)
-                        .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(backgroundColor = Transparent),
-                    elevation = ButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                        disabledElevation = 0.dp
-                    ),
-                    shape = RoundedCornerShape(10)
-                )
-                {
-                    Text(text = stringResource(R.string.logOut), color = MaterialTheme.colors.onSecondary)
                 }
             }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = 2.dp,
+                backgroundColor = MaterialTheme.colors.background
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = stringResource(R.string.darkMode), fontWeight = FontWeight.Medium)
+                    Switch(
+                        checked = ThemeState.darkModeState.value,
+                        onCheckedChange = { vm.changeMode(!ThemeState.darkModeState.value) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colors.primary,
+                            uncheckedThumbColor = Color.DarkGray,
+                            checkedTrackColor = MaterialTheme.colors.primary,
+                            uncheckedTrackColor = Color.DarkGray,
+                        )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = {
+                    onLogOut.invoke()
+                    ThemeState.darkModeState.value = false
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colors.error)
+            ) {
+                Text(
+                    text = stringResource(R.string.logOut),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onSave,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = MaterialTheme.colors.primary,
+                    contentColor = Color.Black
+                )
+            ) {
+                Text(text = stringResource(R.string.save), fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 
@@ -249,24 +256,58 @@ fun EditProfileImage(imageUrl: String?, vm: UserViewModel) {
             vm.uploadProfileImage(uri)
         }
     }
-    Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
         Column(
             modifier = Modifier
-                .padding(8.dp)
-                .fillMaxWidth()
-                .clickable { launcher.launch("image/*") },
+                .padding(vertical = 20.dp, horizontal = 8.dp)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             UserImageCard(
                 userImage = imageUrl,
                 modifier = Modifier
-                    .padding(8.dp)
-                    .size(80.dp)
+                    .padding(bottom = 8.dp)
+                    .size(96.dp)
             )
-            Text(text = stringResource(R.string.changeProfilePicture))
+            TextButton(onClick = { launcher.launch("image/*") }) {
+                Text(
+                    text = stringResource(R.string.changeProfilePicture),
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
         val isLoading = vm.inProgress.value
         if (isLoading)
             ProgressSpinner()
     }
+}
+
+@Composable
+private fun ProfileInputField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    isForNumbers: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        label = { Text(text = label) },
+        keyboardOptions = KeyboardOptions.Default.copy(
+            keyboardType = if (isForNumbers) KeyboardType.Number else KeyboardType.Text
+        ),
+        colors = TextFieldDefaults.outlinedTextFieldColors(
+            textColor = MaterialTheme.colors.onSecondary,
+            focusedBorderColor = MaterialTheme.colors.primary,
+            unfocusedBorderColor = MaterialTheme.colors.onSecondary.copy(alpha = 0.35f),
+            cursorColor = MaterialTheme.colors.primary,
+            backgroundColor = Transparent
+        )
+    )
 }

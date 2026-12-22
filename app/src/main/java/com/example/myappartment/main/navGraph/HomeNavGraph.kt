@@ -1,6 +1,7 @@
 package com.example.myappartment.main.navGraph
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -9,6 +10,10 @@ import com.example.myappartment.DestinationScreen
 import com.example.myappartment.Graph
 import com.example.myappartment.main.screens.AddNewPost
 import com.example.myappartment.main.screens.ChatsListScreen
+import com.example.myappartment.main.screens.ChatScreen
+import com.example.myappartment.main.screens.ChatDraftViewModel
+import com.example.myappartment.main.screens.SinglePostScreen
+import com.example.myappartment.data.PostData
 import com.example.myappartment.main.screens.FeedScreen
 import com.example.myappartment.main.screens.ProfileScreen
 import com.example.myappartment.main.screens.SearchScreen
@@ -32,6 +37,16 @@ fun HomeNavGraph(navController: NavController, vm: UserViewModel, citiesVm: City
         composable(DestinationScreen.Chats.route) {
             ChatsListScreen(navController = navController, vm = vm)
         }
+        composable(DestinationScreen.Chat.route) { entry ->
+            entry.arguments?.getString("userId")?.let { userId ->
+                ChatScreen(navController, vm, userId, entry.savedStateHandle, viewModel<ChatDraftViewModel>(viewModelStoreOwner = entry))
+            }
+        }
+        composable(DestinationScreen.SharedPost.route) { entry ->
+            entry.arguments?.getString("postId")?.let { postId ->
+                SinglePostScreen(navController, vm, postVm, PostData(postId = postId))
+            }
+        }
         composable(DestinationScreen.AddPost.route) { navBackStackEntry ->
             val imageUri = navBackStackEntry.arguments?.getString("imageUri")
             imageUri?.let {
@@ -44,6 +59,5 @@ fun HomeNavGraph(navController: NavController, vm: UserViewModel, citiesVm: City
         detailsNavGraph(navController, vm, postVm)
         filterNavGraph(navController, vm, postVm)
         profileNavGraph(navController, vm)
-//        authNavGraph(navController, vm)
     }
 }

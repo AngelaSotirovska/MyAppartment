@@ -47,7 +47,6 @@ fun CitiesList(
         }
     } else {
         LazyRow(
-//            cells = GridCells.Fixed(3),
             contentPadding = PaddingValues(8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -72,7 +71,7 @@ fun CityItem(item: CityData, onCityClick: (CityData) -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(imageVector = Icons.Filled.Place, contentDescription = null, modifier = Modifier.padding(start = 4.dp))
-            Text(text = "${item.name}", modifier = Modifier.padding(end = 8.dp))
+            Text(text = cityLabel(item.name), modifier = Modifier.padding(end = 8.dp))
         }
     }
 }

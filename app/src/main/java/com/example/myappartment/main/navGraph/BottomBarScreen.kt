@@ -7,41 +7,43 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
 import com.example.myappartment.DestinationScreen
+import com.example.myappartment.R
 
 
 sealed class BottomBarScreen(
     val route: DestinationScreen,
-    val title: String,
+    @StringRes val titleRes: Int,
     val icon: ImageVector
 ) {
     object Feed : BottomBarScreen(
         route = DestinationScreen.Feed,
-        title = "Home",
+        titleRes = R.string.home,
         icon = Icons.Default.Home
     )
 
     object Search : BottomBarScreen(
         route = DestinationScreen.Search,
-        title = "Search",
+        titleRes = R.string.search,
         icon = Icons.Default.Search
     )
 
     object Chats : BottomBarScreen(
         route = DestinationScreen.Chats,
-        title = "Chats",
+        titleRes = R.string.chats,
         icon = Icons.Default.Email
     )
 
     object Add : BottomBarScreen(
         route = DestinationScreen.AddPost,
-        title = "New post",
+        titleRes = R.string.newPost,
         icon = Icons.Default.Add
     )
 
     object Profile : BottomBarScreen(
         route = DestinationScreen.Profile,
-        title = "Account",
+        titleRes = R.string.account,
         icon = Icons.Default.Person
     )
 }

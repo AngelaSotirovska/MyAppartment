@@ -5,6 +5,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import com.example.myappartment.Event
 import com.example.myappartment.ThemeState
+import com.example.myappartment.authentication.AuthValidation
 import com.example.myappartment.data.ConversationData
 import com.example.myappartment.data.Message
 import com.example.myappartment.data.UserData
@@ -13,6 +14,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.ktx.toObject
 import com.google.firebase.storage.FirebaseStorage
 import java.util.UUID
@@ -43,7 +45,7 @@ class UserRepository @Inject constructor(
     private val userCache = mutableMapOf<String, UserData?>()
 
     init {
-        auth.signOut()
+//        auth.signOut()
         signedIn.value = currentUser != null
         currentUser?.uid?.let { uid ->
             getUserData(uid)
@@ -53,9 +55,10 @@ class UserRepository @Inject constructor(
     fun onSignup(username: String, email: String, password: String) {
         inProgress.value = true
 
-        if (username.isEmpty() || email.isEmpty() || password.isEmpty()) {
+        val validationError = AuthValidation.signupError(username, email, password)
+        if (validationError != null) {
             popupNotification.value =
-                Event(ExceptionHandler.handleException(customMessage = "Please fill in all the data"))
+                Event(ExceptionHandler.handleException(customMessage = validationError))
             return
         }
 
@@ -86,9 +89,10 @@ class UserRepository @Inject constructor(
     }
 
     fun onLogin(email: String, password: String) {
-        if (email.isEmpty() || password.isEmpty()) {
+        val validationError = AuthValidation.loginError(email, password)
+        if (validationError != null) {
             popupNotification.value =
-                Event(ExceptionHandler.handleException(customMessage = "Please fill in all the data"))
+                Event(ExceptionHandler.handleException(customMessage = validationError))
             return
         }
 
@@ -234,16 +238,17 @@ class UserRepository @Inject constructor(
         }
     }
 
-    fun sendMessage(message: Message) {
+    fun sendMessage(message: Message, onComplete: (Boolean) -> Unit = {}) {
         db.collection("messages")
             .add(message.toMap())
             .addOnSuccessListener { docRef ->
                 message.messageId = docRef.id
-                message.receiverId?.let { it1 -> getConversationMessages(it1) }
+                onComplete(true)
             }
             .addOnFailureListener { e ->
                 popupNotification.value =
                     Event(ExceptionHandler.handleException(e, "Cannot send message"))
+                onComplete(false)
             }
     }
 
@@ -259,7 +264,7 @@ class UserRepository @Inject constructor(
                 var hasUpdates = false
                 documents.forEach { doc ->
                     val message = doc.toObject<Message>()
-                    if (message.isRead != true) {
+                    if (MessageLogic.needsReadUpdate(message)) {
                         batch.update(db.collection("messages").document(doc.id), "isRead", true)
                         hasUpdates = true
                     }
@@ -286,13 +291,7 @@ class UserRepository @Inject constructor(
     }
 
     private fun clearUnreadForConversationLocally(otherUserId: String) {
-        val updatedConversations = allConversations.value.map { conversation ->
-            if (conversation.otherUserId == otherUserId) {
-                conversation.copy(unreadCount = 0)
-            } else {
-                conversation
-            }
-        }
+        val updatedConversations = MessageLogic.clearUnread(allConversations.value, otherUserId)
         allConversations.value = updatedConversations
         unreadCount.value = updatedConversations.sumOf { it.unreadCount }
     }
@@ -300,17 +299,14 @@ class UserRepository @Inject constructor(
     fun getConversationMessages(otherUserId: String) {
         val currentUserId = currentUser?.uid ?: return
         
-        // Fetch messages sent by current user to other user
         db.collection("messages")
             .whereEqualTo("senderId", currentUserId)
             .whereEqualTo("receiverId", otherUserId).get().addOnSuccessListener { sentDocuments ->
                 
-                // Fetch messages received by current user from other user
                 db.collection("messages")
                     .whereEqualTo("senderId", otherUserId)
                     .whereEqualTo("receiverId", currentUserId).get().addOnSuccessListener { receivedDocuments ->
                         
-                        // Combine both lists and sort by timestamp
                         val allMessages = mutableListOf<Message>()
                         
                         sentDocuments.forEach { doc ->
@@ -323,7 +319,7 @@ class UserRepository @Inject constructor(
                             allMessages.add(message)
                         }
                         
-                        val sortedMessages = allMessages.sortedBy { it.sendDate }
+                        val sortedMessages = MessageLogic.sortMessages(allMessages)
                         conversationMessages.value = sortedMessages
                     }.addOnFailureListener { exc ->
                         popupNotification.value =
@@ -341,14 +337,15 @@ class UserRepository @Inject constructor(
             val message = doc.toObject<Message>()
             newMessages.add(message)
         }
-        val sortedMessages = newMessages.sortedBy { it.sendDate }
+        val sortedMessages = MessageLogic.sortMessages(newMessages)
         messagesState.value = sortedMessages
     }
 
-    fun listenForConversationMessages(otherUserId: String) {
-        val currentUserId = currentUser?.uid ?: return
+    fun listenForConversationMessages(otherUserId: String): ListenerRegistration? {
+        val currentUserId = currentUser?.uid ?: return null
+        conversationMessages.value = emptyList()
         
-        db.collection("messages").addSnapshotListener { snapshot, error ->
+        return db.collection("messages").addSnapshotListener { snapshot, error ->
             if (error != null) {
                 popupNotification.value =
                     Event(ExceptionHandler.handleException(error, "Error listening for messages"))
@@ -360,32 +357,36 @@ class UserRepository @Inject constructor(
                 
                 snapshot.documents.forEach { doc ->
                     val message = doc.toObject<Message>()
-                    // Include messages between current user and other user (both directions)
+
                     if ((message?.senderId == currentUserId && message.receiverId == otherUserId) ||
                         (message?.senderId == otherUserId && message.receiverId == currentUserId)) {
-                        // While this chat is open, any incoming message should be marked as read.
-                        if (message.senderId == otherUserId &&
-                            message.receiverId == currentUserId &&
-                            message.isRead != true
-                        ) {
+
+                        if (MessageLogic.isIncomingUnread(message, otherUserId, currentUserId)) {
                             db.collection("messages").document(doc.id).update("isRead", true)
                         }
                         allMessages.add(message)
                     }
                 }
                 
-                val sortedMessages = allMessages.sortedBy { it.sendDate }
+                val sortedMessages = MessageLogic.sortMessages(allMessages)
                 conversationMessages.value = sortedMessages
             }
         }
     }
 
     fun getUser(userId: String, callback: (UserData?) -> Unit) {
+        if (userCache.containsKey(userId)) {
+            callback(userCache[userId])
+            return
+        }
+
         db.collection(USERS).document(userId).get().addOnSuccessListener {
             if (it.exists()) {
                 val user = it.toObject<UserData>()
+                userCache[userId] = user
                 callback(user)
             } else {
+                userCache[userId] = null
                 callback(null)
             }
         }.addOnFailureListener {
@@ -427,25 +428,7 @@ class UserRepository @Inject constructor(
     private fun updateConversationState(messages: List<Message>) {
         val currentUserId = currentUser?.uid ?: return
 
-        val latestMessageByUser = mutableMapOf<String, Message>()
-        val unreadByUser = mutableMapOf<String, Int>()
-
-        messages.forEach { message ->
-            val isRelevant = message.senderId == currentUserId || message.receiverId == currentUserId
-            if (!isRelevant) return@forEach
-
-            val otherUserId = if (message.senderId == currentUserId) message.receiverId else message.senderId
-            if (otherUserId == null) return@forEach
-
-            if (!latestMessageByUser.containsKey(otherUserId)) {
-                latestMessageByUser[otherUserId] = message
-            }
-
-            val isUnreadForCurrentUser = message.receiverId == currentUserId && message.isRead != true
-            if (isUnreadForCurrentUser) {
-                unreadByUser[otherUserId] = (unreadByUser[otherUserId] ?: 0) + 1
-            }
-        }
+        val (latestMessageByUser, unreadByUser) = MessageLogic.aggregate(messages, currentUserId)
 
         unreadCount.value = unreadByUser.values.sum()
 
@@ -454,12 +437,14 @@ class UserRepository @Inject constructor(
             ConversationData(
                 conversationId = "$currentUserId-$otherUserId",
                 otherUserId = otherUserId,
-                otherUserName = cachedUser?.username ?: cachedUser?.name ?: "Unknown",
+                otherUserName = cachedUser?.username ?: cachedUser?.name,
                 otherUserImage = cachedUser?.imageUrl,
                 lastMessage = message.message,
                 lastMessageTime = message.sendDate,
                 unreadCount = unreadByUser[otherUserId] ?: 0,
-                lastSenderId = message.senderId
+                lastSenderId = message.senderId,
+                lastPostId = message.postId,
+                lastPostTitle = message.postTitle
             )
         }.sortedByDescending { it.lastMessageTime }
 
@@ -473,7 +458,7 @@ class UserRepository @Inject constructor(
                 allConversations.value = allConversations.value.map { conversation ->
                     if (conversation.otherUserId == otherUserId) {
                         conversation.copy(
-                            otherUserName = otherUser?.username ?: otherUser?.name ?: "Unknown",
+                            otherUserName = otherUser?.username ?: otherUser?.name,
                             otherUserImage = otherUser?.imageUrl
                         )
                     } else {

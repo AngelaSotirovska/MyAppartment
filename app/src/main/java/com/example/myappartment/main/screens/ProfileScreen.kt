@@ -11,11 +11,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.example.myappartment.*
 import com.example.myappartment.R
 import com.example.myappartment.main.common.*
@@ -32,7 +35,6 @@ fun ProfileScreen(navController: NavController, vm: UserViewModel, postVm: PostV
     var posts = postVm.posts.value
 
     LaunchedEffect(vm.userData.value, postVm.posts.value) {
-        // Trigger actions when userData or posts change
         postsLoading = postVm.refreshPostsProgress.value
         posts = postVm.posts.value
     }
@@ -48,7 +50,7 @@ fun ProfileScreen(navController: NavController, vm: UserViewModel, postVm: PostV
             ) {
                 ProfileImage(userData?.imageUrl) {}
                 Text(
-                    text = if (posts.size==1) "${posts.size} post" else "${posts.size} posts",
+                    text = pluralStringResource(R.plurals.posts_format, posts.size, posts.size),
                     textAlign = TextAlign.Center
                 )
                 val usernameDisplay =
@@ -81,6 +83,23 @@ fun ProfileScreen(navController: NavController, vm: UserViewModel, postVm: PostV
                 {
                     Text(text = stringResource(R.string.editProfile), color = MaterialTheme.colors.onSecondary)
                 }
+                Text(
+                    text = stringResource(R.string.language),
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+                Row(
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LanguageButton(
+                        label = stringResource(R.string.languageMacedonian),
+                        languageTag = "mk"
+                    )
+                    LanguageButton(
+                        label = stringResource(R.string.languageEnglish),
+                        languageTag = "en"
+                    )
+                }
             }
             PostList(
                 vm = vm,
@@ -98,13 +117,24 @@ fun ProfileScreen(navController: NavController, vm: UserViewModel, postVm: PostV
                 navController.navigate(Graph.DETAILS)
             }
         }
-//        BottomNavigationMenu(
-//            selectedItem = BottomNavigationItem.PROFILE,
-//            navController = navController
-//        )
+
     }
     if (isLoading)
         ProgressSpinner()
+}
+
+@Composable
+private fun LanguageButton(label: String, languageTag: String) {
+    val currentLanguage = AppCompatDelegate.getApplicationLocales()[0]?.language
+    OutlinedButton(
+        onClick = {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTag))
+        },
+        enabled = currentLanguage != languageTag,
+        colors = ButtonDefaults.buttonColors(backgroundColor = Color.Transparent)
+    ) {
+        Text(label)
+    }
 }
 
 @Composable
@@ -122,4 +152,3 @@ fun ProfileImage(imageUrl: String?, onClick: () -> Unit) {
         )
     }
 }
-

@@ -8,7 +8,9 @@ data class ConversationData(
     val lastMessage: String? = null,
     val lastMessageTime: Long? = null,
     val unreadCount: Int = 0,
-    val lastSenderId: String? = null
+    val lastSenderId: String? = null,
+    val lastPostId: String? = null,
+    val lastPostTitle: String? = null
 ) {
     fun toMap() = mapOf(
         "conversationId" to conversationId,

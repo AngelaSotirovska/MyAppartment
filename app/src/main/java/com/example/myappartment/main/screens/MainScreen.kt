@@ -6,7 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,13 +19,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.myappartment.DestinationScreen
+import com.example.myappartment.R
 import com.example.myappartment.main.navGraph.BottomBarScreen
 import com.example.myappartment.main.navGraph.HomeNavGraph
 import com.example.myappartment.navigateTo
@@ -43,9 +48,8 @@ fun MainScreen(navController: NavHostController = rememberNavController(), vm: U
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    bottom = it.calculateBottomPadding()
-                )
+                .padding(it)
+                .statusBarsPadding()
         ) {
             HomeNavGraph(navController = navController, vm = vm, citiesVm = cityVm, postVm = postVm)
         }
@@ -67,8 +71,10 @@ fun BottomBar(navController: NavHostController, vm: UserViewModel) {
 
     val bottomBarDestination = screens.any { it.route.route == currentDestination?.route }
     if (bottomBarDestination && currentDestination?.route != DestinationScreen.AddPost.route) {
-        BottomNavigation {
-            screens.forEach { screen ->
+        BottomNavigation(
+            modifier = Modifier.navigationBarsPadding()
+        ) {
+            screens.forEach { screen -> 
                 AddItem(
                     screen = screen,
                     currentDestination = currentDestination,
@@ -98,13 +104,18 @@ fun RowScope.AddItem(
     }
     BottomNavigationItem(
         label = {
-            Text(text = screen.title)
+            Text(
+                text = stringResource(screen.titleRes),
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.caption.copy(fontSize = 12.sp, lineHeight = 12.sp)
+            )
         },
         icon = {
             Box {
                 Icon(
                     imageVector = screen.icon,
-                    contentDescription = "Navigation Icon"
+                    contentDescription = stringResource(R.string.navigationIcon)
                 )
                 if (screen == BottomBarScreen.Chats && unreadCount > 0) {
                     Box(
@@ -121,7 +132,7 @@ fun RowScope.AddItem(
         } == true,
         unselectedContentColor = LocalContentColor.current.copy(alpha = ContentAlpha.disabled),
         onClick = {
-            if(screen.title == "New post"){
+            if (screen == BottomBarScreen.Add) {
                 newPostImageLauncher.launch("image/*")
             } else{
                 navigateTo(navController, screen.route)

@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 
@@ -31,9 +32,15 @@ fun TextField(value: String, label: String, isForNumbers: Boolean, onValueChange
             onValueChange(it)
                         },
         keyboardOptions = if (isForNumbers) {
-            KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number)
+            KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            )
         } else {
-            KeyboardOptions.Default
+            KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next
+            )
         },
         modifier = Modifier
             .fillMaxWidth()

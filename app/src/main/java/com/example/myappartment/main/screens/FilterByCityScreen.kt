@@ -18,6 +18,7 @@ import com.example.myappartment.Graph
 import com.example.myappartment.data.CityData
 import com.example.myappartment.main.common.LineDivider
 import com.example.myappartment.main.common.PostList
+import com.example.myappartment.main.common.cityLabel
 import com.example.myappartment.viewModel.UserViewModel
 import com.example.myappartment.R
 import com.example.myappartment.viewModel.PostViewModel
@@ -43,7 +44,7 @@ fun FilterByCityScreen(navController: NavController, vm: UserViewModel, city: Ci
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Back",
+                    text = stringResource(R.string.back),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .padding(16.dp)
@@ -58,7 +59,7 @@ fun FilterByCityScreen(navController: NavController, vm: UserViewModel, city: Ci
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "${city.name}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(text = cityLabel(city.name), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Icon(imageVector = Icons.Filled.Place, contentDescription = null)
             }
             PostList(
@@ -69,14 +70,9 @@ fun FilterByCityScreen(navController: NavController, vm: UserViewModel, city: Ci
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                noPostsMessage = stringResource(R.string.noPostsAvailableForCity, "${city.name}")
+                noPostsMessage = stringResource(R.string.noPostsAvailableForCity, cityLabel(city.name))
             ) { post ->
                 vm.getUserById(post.userId)
-//                navigateTo(
-//                    navController = navController,
-//                    destination = DestinationScreen.SinglePost,
-//                    NavParam("post", post)
-//                )
                 navController.currentBackStackEntry?.savedStateHandle?.set("post", post)
                 navController.navigate(Graph.DETAILS)
             }

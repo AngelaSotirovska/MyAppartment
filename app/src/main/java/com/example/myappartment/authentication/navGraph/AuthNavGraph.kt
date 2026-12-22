@@ -12,15 +12,10 @@ import com.example.myappartment.main.screens.SplashScreen
 import com.example.myappartment.viewModel.UserViewModel
 
 fun NavGraphBuilder.authNavGraph(navController: NavController, vm: UserViewModel, isRestore: Boolean) {
-    lateinit var startActivity: String
-    if(isRestore) {
-        startActivity = DestinationScreen.Login.route
-    } else {
-        startActivity = DestinationScreen.Splash.route
-    }
+    val startDestination = if (isRestore) DestinationScreen.Login.route else DestinationScreen.Splash.route
     navigation(
         route = Graph.AUTHENTICATION,
-        startDestination = startActivity
+        startDestination = startDestination
     ) {
         composable(DestinationScreen.Splash.route) {
             SplashScreen(navController = navController, vm = vm)

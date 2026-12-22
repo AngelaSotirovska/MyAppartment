@@ -14,9 +14,5 @@ fun CheckSignIn(vm: UserViewModel, navController: NavController) {
     if (signedIn && !alreadyLoggedIn.value) {
         alreadyLoggedIn.value = true
         navController.navigate(Graph.HOME)
-//        ThemeState.darkModeState.value = vm.userData.value?.darkMode!!
-//        navController.navigate(DestinationScreen.Feed.route) {
-//            popUpTo(0)
-//        }
     }
 }
